@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sori Lab · Code Review</title><link rel="stylesheet" href="/review.css"><script type="module" src="/review.mjs"></script></head>
+<body>
+<header><button id="menu" aria-label="파일 목록">☰</button><div class="logo"><svg width="29" height="29" viewBox="0 0 30 30"><path d="M3 13v5m6-11v16m6-20v24m6-18v12m6-9v6"/></svg>Sori <em>Lab</em></div>
+<button id="repo">저장소 연결</button><div class="grow"></div><a href="/lab#runs">빌드 검토</a><a href="/lab#audio">검증 도구 ↗</a></header>
+<main>
+<nav id="rail">
+<button data-view="files" title="파일 탐색기"><svg><path d="M9 3h7l5 5v11H9zM16 3v6h5M5 7H3v15h13"/></svg>파일</button>
+<button data-view="changes" title="변경 파일"><svg><path d="M6 8v8m0 0c0-5 12-2 12-8"/><circle cx="6" cy="5" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="19" r="3"/></svg>변경</button>
+<button data-view="history"><svg><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l4 2"/></svg>이력</button>
+<button data-view="search"><svg><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>검색</button>
+<div class="grow"></div><a href="/lab#deploy">배포</a><a href="/lab#workers">장비</a></nav>
+<aside><div class="bar"><b id="heading">변경 파일</b><button id="reload" title="새로고침">↻</button></div><div id="controls"></div>
+<div id="tree"></div><div id="progress"></div></aside>
+<section><div id="tabs"></div>
+<div class="path"><span id="path"></span><div class="grow"></div><button id="mark">검토 완료</button></div>
+<div class="toolbar"><span id="summary"></span><div class="grow"></div><button id="compact">변경만</button><button data-mode="full">전체</button><button data-mode="inline">인라인</button><button data-mode="split">좌우 비교</button></div>
+<div id="versions"></div><div id="code" tabindex="0"></div>
+<div id="bottom"><button data-panel="overview">검토 현황</button><button data-panel="risks">코드 점검</button><button data-panel="find">줄 검색</button><div class="grow"></div><button id="toggle">⌄</button></div>
+<div id="panel"></div></section>
+</main>
+<footer><span id="state">저장소 읽는 중…</span><div class="grow"></div><span id="revision"></span> <span>Read only</span></footer>
+<dialog id="connect"><div class="bar"><b>저장소 선택</b><button id="close">닫기</button></div>
+<p>공개 코드</p><button id="local">배포된 Lab 소스</button> <button id="public">잡동사니 GitHub</button>
+<p>비공개 · Sori</p>
+<label>GitHub 저장소<input id="owner" placeholder="GitHub ID/sori" autocapitalize="off" autocomplete="off"></label>
+<label>읽기 전용 토큰<input id="pat" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+<p>선택한 저장소만 허용하고 Contents에 Read-only 권한을 준 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Fine-grained token ↗</a>을 사용하세요. 토큰과 비공개 검토 표시는 이 탭의 메모리에만 두며 GitHub API에 직접 전송합니다. 새로고침하면 연결이 해제됩니다.</p>
+<button id="private" class="primary">비공개 저장소 열기</button> <button id="disconnect">연결 해제</button><p id="error"></p></dialog>
+</body></html>

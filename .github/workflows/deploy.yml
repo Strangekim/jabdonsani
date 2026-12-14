@@ -68,6 +68,7 @@ jobs:
       - name: Verify DAW lab
         working-directory: frontend/studio
         run: |
+          node --check review.mjs
           node --check app.mjs
           node --check worker.mjs
           node --check server.mjs
@@ -117,7 +118,7 @@ jobs:
             sudo docker-compose up -d --build
 
             curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/health | grep -q daw-lab
-            curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/ | grep -q 'Signal · DAW Lab'
+            curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/ | grep -q 'Sori Lab · Code Review'
             curl -fsS https://jobdongsani.co.kr/audio.mjs | grep -q 'function analyze'
             test "$(curl -s -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr/api/lab/runs)" = 401
 
@@ -125,5 +126,8 @@ jobs:
       - name: Check production with headless Chrome
         run: |
           google-chrome --headless --disable-gpu --virtual-time-budget=4500 --dump-dom https://jobdongsani.co.kr/ > /tmp/daw-dom
-          grep -F '출력 차이 검출' /tmp/daw-dom
+          grep -qF 'frontend/studio/test.mjs' /tmp/daw-dom
+          grep -qF 'class="line add"' /tmp/daw-dom
+          google-chrome --headless --disable-gpu --virtual-time-budget=4500 --dump-dom https://jobdongsani.co.kr/lab > /tmp/daw-dom
+          grep -qF '출력 차이 검출' /tmp/daw-dom
           grep -F '2.000 – 3.000' /tmp/daw-dom
