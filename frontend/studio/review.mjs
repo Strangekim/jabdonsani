@@ -1,3 +1,4 @@
+import {logout} from './session.mjs'
 import {diff,paired,lines} from './diff.mjs'
 const $=id=>document.getElementById(id),all=q=>document.querySelectorAll(q),main=document.querySelector('main')
 const make=(tag,text='',cls='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
@@ -9,7 +10,7 @@ if(['#audio','#visual','#workers','#deploy','#runs'].includes(location.hash))loc
 let compact=false
 let repo='',token='',branch='main',branches=[],commits=[],base='',head='',source=[],active,tabs=[],rows=[],reviewed=new Set(),panel='overview',view='changes',mode=small()?'inline':'split',generation=0,loading=0,filter=''
 const sessionMarks=new Map()
-const safeStore=(k,v)=>{if(token){if(v===undefined)return sessionMarks.get(k);sessionMarks.set(k,v);return}try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{}}
+const safeStore=(k,v)=>{if(token||repo===mirror){if(v===undefined)return sessionMarks.get(k);sessionMarks.set(k,v);return}try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{}}
 async function gh(path){
  const res=await fetch('https://api.github.com/repos/'+repo+path,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{}})
  if(!res.ok)throw Error('GitHub '+res.status+' · 저장소 이름, 토큰의 Contents 읽기 권한과 API 한도를 확인하세요.')
@@ -32,6 +33,7 @@ async function local(){
  ready()
 }
 async function remote(b='main',end='',start=''){
+ if(repo===mirror)return sync(end,start)
  reset();const gen=generation
  branch=b
  const [list,hist]=await Promise.all([gh('/branches?per_page=100'),gh('/commits?per_page=40&sha='+encodeURIComponent(b))])
@@ -149,7 +151,7 @@ function side(){
   if(view==='history'||view==='changes'){
    const last=safeStore('last:'+repo+':'+branch)
    const choices=options.filter(x=>x[0]!==head).concat(branches.filter(b=>b.commit.sha!==head).map(b=>[b.commit.sha,'⑂ '+b.name]))
-   if(last&&last!==head)choices.unshift([last,'최근 검토 · '+short(last)])
+   if(last&&last!==head&&(repo!==mirror||commits.some(c=>c.sha===last)))choices.unshift([last,'최근 검토 · '+short(last)])
    if(!choices.some(c=>c[0]===base))choices.unshift([base,base?short(base):'빈 트리'])
    ctrl.append('비교 기준',select(choices,base,v=>run(()=>remote(branch,head,v))))
   }
@@ -281,4 +283,67 @@ document.addEventListener('keydown',e=>{
 })
 window.addEventListener('pagehide',()=>{if(token){reset();token='';repo='';$('owner').value=''}})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-run(local)
+
+const mirror='Sori',stages={watching:'변경 감시',running:'실행 중',tool:'도구 사용',editing:'파일 편집',complete:'완료',failed:'실패',stopped:'종료'}
+async function lab(url){
+ const r=await fetch('/api/'+url,{cache:'no-store'})
+ if(r.status===401){location.replace('/login');throw Error('세션 만료')}
+ if(!r.ok)throw Error('조회 실패 · '+r.status)
+ return r.json()
+}
+async function sync(end='',start=''){
+ reset();const gen=generation
+ repo=mirror;token='';branch='main'
+ $('repo').textContent='Sori · main ▾'
+ const list=await lab('sori/history')
+ if(gen!==generation)return
+ if(!list.length){
+  $('state').textContent='Sori · 동기화 대기'
+  $('code').replaceChildren(msg('main의 첫 동기화를 기다리고 있습니다. 새로고침 버튼으로 다시 조회하세요.'))
+  return
+ }
+ const history=list.filter((v,i)=>list.findIndex(x=>x.sha===v.sha)===i)
+ const index=Math.max(0,history.findIndex(v=>v.sha===end))
+ const now=history[index],prev=start?history.find(v=>v.sha===start):history[index+1]
+ const [a,b]=await Promise.all([prev?lab('sori/version/'+prev.run):null,lab('sori/version/'+now.run)])
+ if(gen!==generation)return
+ commits=history.map(c=>({sha:c.sha,commit:{message:c.message,author:{date:c.created}}}))
+ branches=[{name:'main',commit:{sha:history[0].sha}}];head=now.sha;base=prev?.sha||''
+ const old=new Map((a?.files||[]).map(f=>[f.path,f.text])),next=new Map(b.files.map(f=>[f.path,f.text]))
+ source=[...new Set([...next.keys(),...old.keys()])].map(path=>{
+  const f={path,before:old.get(path)??null,after:next.get(path)??null}
+  f.status=status(f);return f
+ })
+ ready()
+ $('state').textContent='Sori · main / 동기화 '+source.length+'개 · '+new Date(now.created).toLocaleString('ko-KR')+(b.skipped?' · 제한 초과 '+b.skipped+'개':'')
+}
+$('exit').onclick=logout
+$('synced').onclick=()=>{$('connect').close();run(()=>sync())}
+$('live').onclick=()=>{$('tracking').showModal();poll()}
+$('dismiss').onclick=()=>$('tracking').close()
+let busy=false
+async function poll(){
+ if(busy||document.hidden)return
+ busy=true
+ try{
+  const agents=await lab('lab/agents')
+  let live=0
+  $('activity').replaceChildren()
+  for(const {payload:p,age,last_seen} of agents){
+   const finished=['complete','failed','stopped'].includes(p.stage)
+   const stale=!finished&&age>20
+   if(!finished&&!stale)live++
+   const card=make('article')
+   card.append(make('b',p.task),make('div',p.machine+' · '+(stale?'신호 끊김':stages[p.stage]),stale?'modified':finished?'':'plus'),make('p',p.branch+' · '+short(p.sha)+' · '+p.steps+'개 항목 완료 · '+new Date(last_seen).toLocaleString('ko-KR')))
+   if(p.files.length)card.append(make('pre',p.files.join('\n')))
+   $('activity').append(card)
+  }
+  $('live').textContent='작업 추적 · '+live
+  $('live').classList.toggle('active',live>0)
+  $('last').textContent='5초 간격 · '+new Date().toLocaleTimeString('ko-KR')+' 조회'
+  if(!agents.length)$('activity').append(msg('연결된 작업이 없습니다. 아래 안내에 따라 로컬 보고기를 실행하세요.'))
+ }catch{$('last').textContent='상태를 가져올 수 없습니다.';$('live').textContent='작업 추적 · ?'}
+ finally{busy=false}
+}
+setInterval(poll,5000);poll()
+run(()=>sync())

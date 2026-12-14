@@ -14,7 +14,7 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "${DB_PORT}:5432"
+      - "127.0.0.1:${DB_PORT}:5432"
     volumes:
       # init.sql을 컨테이너 초기화 시 자동 실행
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -34,8 +34,9 @@ services:
     environment:
       # 컨테이너 네트워크에서는 DB 호스트가 서비스명 'db'
       DB_HOST: db
+      DB_PORT: 5432
     ports:
-      - "${BACKEND_PORT}:${BACKEND_PORT}"
+      - "127.0.0.1:${BACKEND_PORT}:${BACKEND_PORT}"
     volumes:
       # 업로드 파일 영속화 — VM 호스트 경로에 bind mount (nginx도 동일 경로 참조)
       - /var/jabdonsani/uploads:/app/uploads
@@ -49,11 +50,14 @@ services:
       context: ./frontend
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    environment:
+      SESSION_ORIGIN: http://backend:${BACKEND_PORT}
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - backend
 
 volumes:
   pgdata:
+

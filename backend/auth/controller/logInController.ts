@@ -9,7 +9,7 @@ import { sendSuccess } from "../../utils/response";
 export const logInController = tryCatchWrapper(async (req: Request, res: Response) => {
     const { userId, loginId } = await logInService(req.body);
 
-    // 세션에 사용자 정보 저장
+    await new Promise<void>((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
     req.session.userId = userId;
     req.session.loginId = loginId;
 

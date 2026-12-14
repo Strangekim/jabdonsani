@@ -7,3 +7,5 @@
 @media(max-width:430px){header a:first-of-type,.logo em,footer span:last-child{display:none}}
 
 @media(max-width:410px){.toolbar button{font-size:11px;padding:4px}#summary{font-size:10px}}
+#tracking{width:min(94vw,610px);max-height:84vh}#tracking article{background:#0f151d;border:1px solid #33404e;padding:14px;margin:12px 0;border-radius:10px;overflow-wrap:anywhere}#tracking pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#tracking a{color:var(--mint)}#tracking summary{color:var(--mint)}#tracking .bar{position:sticky;top:0;background:#181e28}
+@media(max-width:640px){header a{display:none}#repo{max-width:26vw}#live,#exit{padding:6px;font-size:12px}.logo{font-size:14px}header{gap:3px}}

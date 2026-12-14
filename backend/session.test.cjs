@@ -1,0 +1,31 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {spawn}=require('node:child_process')
+const {Pool}=require('pg')
+const {randomBytes}=require('node:crypto')
+test('temporary database login, private pages and logout',{skip:!process.env.LAB_TEST_URL,timeout:45000},async t=>{
+ const db=new Pool({connectionString:process.env.LAB_TEST_URL})
+ const u=new URL(process.env.LAB_TEST_URL)
+ assert.equal(u.pathname,'/signal_test')
+ const password=randomBytes(24).toString('hex')
+ await db.query('CREATE TABLE admins (id serial PRIMARY KEY, login_id text, password text)')
+ await db.query('INSERT INTO admins(login_id,password) VALUES($1,$2)',['qa',await require('bcrypt').hash(password,6)])
+ const env={...process.env,DB_NAME:'signal_test',DB_USER:u.username,DB_HOST:u.hostname,DB_PORT:u.port,DB_PASSWORD:u.password,PORT:'3011'}
+ const back=spawn('node',['-r','ts-node/register','index.ts'],{env,stdio:'inherit'})
+ const front=spawn('node',['../frontend/studio/server.mjs'],{env:{...env,PORT:'3012',SESSION_ORIGIN:'http://127.0.0.1:3011'},stdio:'inherit'})
+ t.after(async()=>{back.kill();front.kill();await db.end()})
+ let cookie=''
+ const get=(path,body)=>fetch('http://127.0.0.1:'+(path.startsWith('/api/')?'3011':'3012')+path,{redirect:'manual',method:body?'POST':'GET',headers:{cookie,'X-Forwarded-Proto':'https','Content-Type':'application/json','X-DAW-Lab':'1'},body:body?JSON.stringify(body):undefined})
+ for(let i=0;i<90;i++){try{await get('/api/auth/me');break}catch{await new Promise(r=>setTimeout(r,300))}}
+ assert.equal((await get('/')).status,303)
+ const r=await get('/api/auth/login',{id:'qa',password})
+ assert.equal(r.status,200)
+ assert.match(r.headers.get('set-cookie'),/Secure/)
+ cookie=r.headers.get('set-cookie').split(';')[0]
+ assert.equal((await get('/')).status,200)
+ assert.equal((await get('/source.json')).status,200)
+ assert.equal((await get('/api/sori/history')).status,200)
+ assert.equal((await get('/api/auth/logout',{})).status,200)
+ assert.equal((await get('/')).status,303)
+ assert.equal((await get('/api/sori/history')).status,401)
+})

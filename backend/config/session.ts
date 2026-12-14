@@ -11,7 +11,7 @@ export const sessionConfig = session({
     store: sessionStore,
     cookie: {
         httpOnly: true,
-        secure: 'auto',
+        secure: true,
         sameSite: 'lax',
         maxAge: 24 * 60 * 60 * 1000,
     },

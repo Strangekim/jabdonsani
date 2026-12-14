@@ -12,6 +12,7 @@ module.exports=query=>{
  const router=express.Router()
  let init,cache
  router.get('/deployments',async(_,res)=>{
+  if(!req.session.userId)return res.sendStatus(401)
   if(!cache||cache.until<Date.now()){
    try{
     const url='https://api.github.com/repos/Strangekim/jabdonsani/actions/workflows/deploy.yml/runs?branch=main&per_page=8'
@@ -24,15 +25,26 @@ module.exports=query=>{
   res.json(cache.data)
  })
  router.use(async(req,res,next)=>{
-  if(req.path!=='/ingest'&&!req.session.userId){res.sendStatus(401);return}
+  if(!['/ingest','/pulse'].includes(req.path)&&!req.session.userId){res.sendStatus(401);return}
   if(!init)init=query(`CREATE TABLE IF NOT EXISTS daw_keys (name text PRIMARY KEY, digest text NOT NULL);
   CREATE TABLE IF NOT EXISTS daw_runs (id bigserial PRIMARY KEY, created timestamptz NOT NULL DEFAULT now(), payload jsonb NOT NULL, verdict text NOT NULL DEFAULT 'pending', note text NOT NULL DEFAULT '');
+  CREATE TABLE IF NOT EXISTS sori_agents (id uuid PRIMARY KEY, last_seen timestamptz NOT NULL DEFAULT now(), payload jsonb NOT NULL);
   CREATE TABLE IF NOT EXISTS daw_nodes (machine text PRIMARY KEY, platform text NOT NULL, seen timestamptz NOT NULL DEFAULT now())`).catch(e=>{init=null;throw e})
   await init;next()
  })
- router.post('/ingest',async(req,res)=>{
+ router.post(['/ingest','/pulse'],async(req,res,next)=>{
   const token=req.get('authorization')||''
   if(!/^Bearer [a-f0-9]{64}$/.test(token)||!(await query("SELECT 1 FROM daw_keys WHERE name='worker' AND digest=$1",[hash(token.slice(7))])).rowCount){res.sendStatus(401);return}
+  next()
+ })
+ router.post('/pulse',async(req,res)=>{
+  const parsed=z.object({id:z.string().uuid(),machine:z.string().min(1).max(72),branch:z.string().max(180),sha:z.string().regex(/^[a-f0-9]{40}$/),task:z.string().max(120),stage:z.enum(['watching','running','tool','editing','complete','failed','stopped']),steps:z.number().int().nonnegative(),files:z.array(z.string().max(240)).max(50),seq:z.number().int().nonnegative()}).safeParse(req.body)
+  if(!parsed.success)return res.sendStatus(400)
+  const p=parsed.data
+  await query("INSERT INTO sori_agents(id,payload) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,last_seen=now() WHERE (sori_agents.payload->>'seq')::bigint < (excluded.payload->>'seq')::bigint",[p.id,JSON.stringify(p)])
+  res.sendStatus(204)
+ })
+ router.post('/ingest',async(req,res)=>{
   const parsed=report.safeParse(req.body)
   if(!parsed.success){res.sendStatus(400);return}
   const d=parsed.data
@@ -41,6 +53,9 @@ module.exports=query=>{
   res.status(201).json(row.rows[0])
  })
  router.use((req,res,next)=>{if(!req.session.userId){res.sendStatus(401);return}next()})
+ router.get('/agents',async(_,res)=>{
+  res.json((await query('SELECT last_seen,payload,EXTRACT(EPOCH FROM now()-last_seen)::float AS age FROM sori_agents ORDER BY last_seen DESC LIMIT 20')).rows)
+ })
  router.post('/key',async(_,res)=>{
   const token=crypto.randomBytes(32).toString('hex')
   await query("INSERT INTO daw_keys VALUES('worker',$1) ON CONFLICT(name) DO UPDATE SET digest=excluded.digest",[hash(token)])

@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sori Lab · 검증 도구</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.mjs"></script></head>
 <body>
-<header><div class="wrap flex"><div class="brand"><a href="/">← Sori Lab</a><span>TOOLS</span></div><button id="auth">관리자 로그인 ↗</button></div></header>
+<header><div class="wrap flex"><div class="brand"><a href="/">← Sori Lab</a><span>TOOLS</span></div><button id="auth">로그아웃</button></div></header>
 <main class="wrap">
 <nav><a href="#audio">오디오 비교</a><a href="#visual">화면 비교</a><a href="#runs">빌드 검토</a><a href="#workers">테스트 장비</a><a href="#deploy">배포 기록</a></nav>
 <section id="audio">
@@ -35,6 +35,5 @@ node /path/to/worker.mjs /path/to/metrics.json</pre>
 <section id="deploy" hidden><small>05　/　DEPLOYMENTS</small><h1>배포 기록</h1><p>대시보드의 GitHub Actions 기록입니다. DAW 제품 빌드는 빌드 검토 탭에서 확인하세요.</p><article><div class="flex"><strong>jabdonsani / main</strong><a href="https://github.com/Strangekim/jabdonsani/actions">GitHub Actions ↗</a></div><div id="actions"></div></article></section>
 <footer>Sori　/　DAW Development Lab　 ·　 jobdongsani.co.kr</footer>
 </main>
-<dialog id="login"><form id="form"><div class="flex"><b>관리자 로그인</b><button type="button" id="close">닫기</button></div><p>기존 잡동사니 관리자 계정을 사용하세요.</p><input required name="id" placeholder="아이디" autocomplete="username"><input required name="password" type="password" placeholder="비밀번호" autocomplete="current-password"><button class="primary">로그인</button><p id="failure"></p></form></dialog>
 <div id="toast" hidden role="status"></div>
 </body></html>

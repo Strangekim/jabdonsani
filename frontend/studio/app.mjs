@@ -1,3 +1,4 @@
+import {logout} from './session.mjs'
 import {fixture,analyze,wav,read} from './audio.mjs'
 const $=id=>document.getElementById(id), el=(tag,str)=>{let n=document.createElement(tag);n.textContent=str;return n}
 const row=(target,k,v)=>{let r=el('div','');r.className='row';r.append(el('span',k),el('b',v));target.append(r);return r}
@@ -86,7 +87,7 @@ async function api(path,body){
  if(!res.ok)throw Error(res.status===401?'로그인이 필요합니다.':'요청 실패 · '+res.status)
  return res.json()
 }
-let admin=false,historyRows=[]
+let admin=true,historyRows=[]
 const time=t=>new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
 const status={pending:'검토 대기',approved:'승인',rejected:'반려'}
 async function detail(id){
@@ -129,9 +130,8 @@ async function route(){
   for(const d of runs){const p=d.payload;const b=el('button','#'+d.id+' · '+p.sha.slice(0,7)+' ↗');b.onclick=()=>detail(d.id).catch(e=>notice(e.message));row(box,p.machine+' · '+p.platform+' · '+time(d.created),(p.ok?'PASS':'FAIL')+' · '+d.payload.elapsed+' ms · '+status[d.verdict]).prepend(b)}
  }catch(e){box.replaceChildren(el('article',e.message+' 관리자만 열람할 수 있습니다.'))}
 }
-$('auth').onclick=async()=>{if(!admin)return $('login').showModal();await api('auth/logout',{});location.reload()}
-$('close').onclick=()=>$('login').close()
-$('form').onsubmit=async e=>{e.preventDefault();try{await api('auth/login',Object.fromEntries(new FormData(e.target)));location.hash='runs';location.reload()}catch{$('failure').textContent='관리자 계정 및 비밀번호를 확인하세요.'}}
+$('auth').textContent='로그아웃'
+$('auth').onclick=logout
 for(let k of ['issue','revoke'])$(k).onclick=async()=>{
  if(!confirm('기존 전송 키가 모든 장비에서 만료됩니다. 계속할까요?'))return
  try{const d=await api('lab/'+(k==='issue'?'key':'revoke'),{});$('key').hidden=false;$('key').textContent=d.token||'폐기 완료'}catch(e){notice(e.message)}

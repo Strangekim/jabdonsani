@@ -6,6 +6,7 @@ test('isolated lab database: guest, worker and review permissions',{skip:!proces
  const db=new Pool({connectionString:process.env.LAB_TEST_URL})
  const app=express()
  app.use(express.json(),(req,res,next)=>{req.session={userId:req.get('test-admin')==='yes'?1:null};next()})
+ require('./sori.cjs')(app,(...args)=>db.query(...args),async()=>({run_id:'1001'}))
  app.use(require('./lab.cjs')((...args)=>db.query(...args)))
  const server=app.listen(0,'127.0.0.1')
  await new Promise(r=>server.once('listening',r))
@@ -17,6 +18,15 @@ test('isolated lab database: guest, worker and review permissions',{skip:!proces
  const body={machine:'ci',platform:'darwin',sha:'a'.repeat(40),branch:'demo',elapsed:1,ok:true,diff:'summary',log:'private',metrics:{cpu:1}}
  assert.equal((await request('/ingest',body)).status,401)
  assert.equal((await request('/ingest',{},false,token)).status,400)
+ const pulse={id:require('node:crypto').randomUUID(),task:'qa',machine:'ci',sha:body.sha,branch:'main',stage:'running',steps:2,seq:2,files:[' M src/lib.rs']}
+ assert.equal((await request('/pulse',pulse,false,token)).status,204)
+ await request('/pulse',{...pulse,seq:1,steps:1},false,token)
+ assert.equal((await request('/agents')).status,401)
+ assert.equal((await (await request('/agents',null,true)).json())[0].payload.steps,2)
+ assert.equal((await request('/api/sori/sync',{sha:body.sha,message:'demo',skipped:0,files:[{path:'x.rs',text:'fn test() {}'}]})).status,201)
+ assert.equal((await request('/api/sori/history')).status,401)
+ assert.equal((await request('/api/sori/version/1001')).status,401)
+ assert.equal((await (await request('/api/sori/version/1001',null,true)).json()).sha,body.sha)
  const result=await request('/ingest',body,false,token)
  assert.equal(result.status,201)
  const {id}=await result.json()
@@ -28,4 +38,19 @@ test('isolated lab database: guest, worker and review permissions',{skip:!proces
  assert.equal((await (await request('/runs/'+id,null,true)).json()).verdict,'approved')
  await request('/revoke',{},true)
  assert.equal((await request('/ingest',body,false,token)).status,401)
+})
+const {verify}=require('./access.cjs')
+const crypto=require('node:crypto')
+test('OIDC binds private main workflow, audience, signature and commit',async()=>{
+ const {privateKey,publicKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048})
+ const keys=async()=>[{...publicKey.export({format:'jwk'}),kid:'demo'}]
+ const t=Math.floor(Date.now()/1000)
+ const claims={iss:'https://token.actions.githubusercontent.com',aud:'https://jobdongsani.co.kr/api/sori/sync',repository_visibility:'private',repository_id:'1495822062',repository_owner_id:'114288288',repository:'test/test',workflow_ref:'test/test/.github/workflows/lab.yml@refs/heads/main',ref:'refs/heads/main',event_name:'push',run_id:'52',sha:'a'.repeat(40),iat:t,nbf:t-1,exp:t+180}
+ const jwt=p=>{
+  const body=[{kid:'demo',alg:'RS256'},p].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')
+  return body+'.'+crypto.sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url')
+ }
+ assert.equal((await verify(jwt(claims),claims,keys)).run_id,'52')
+ for(const obj of [{repository_id:'1'},{event_name:'pull_request'},{sha:'b'},{exp:2},{aud:'another'},{ref:'refs/heads/foo'}])await assert.rejects(verify(jwt({...claims,...obj}),claims,keys))
+ await assert.rejects(verify(jwt(claims)+'X',claims,keys))
 })

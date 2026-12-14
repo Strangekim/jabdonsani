@@ -64,10 +64,12 @@ jobs:
           npm ci --no-audit --no-fund
           npx tsc --noEmit
           node --check lab.cjs
-          LAB_TEST_URL=postgresql://lab_test:ephemeral_ci@127.0.0.1:5432/signal_test node --test lab.test.cjs
+          LAB_TEST_URL=postgresql://lab_test:ephemeral_ci@127.0.0.1:5432/signal_test node --test --test-concurrency=1 lab.test.cjs session.test.cjs
       - name: Verify DAW lab
         working-directory: frontend/studio
         run: |
+          node --check session.mjs
+          node --check login.mjs
           node --check review.mjs
           node --check app.mjs
           node --check worker.mjs
@@ -118,16 +120,15 @@ jobs:
             sudo docker-compose up -d --build
 
             curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/health | grep -q daw-lab
-            curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/ | grep -q 'Sori Lab · Code Review'
-            curl -fsS https://jobdongsani.co.kr/audio.mjs | grep -q 'function analyze'
-            test "$(curl -s -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr/api/lab/runs)" = 401
-
-
-      - name: Check production with headless Chrome
+            curl -fsSL --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/ | grep -q 'Sori Lab · 로그인'
+      - name: Verify anonymous access boundaries
         run: |
-          google-chrome --headless --disable-gpu --virtual-time-budget=4500 --dump-dom https://jobdongsani.co.kr/ > /tmp/daw-dom
-          grep -qF 'frontend/studio/test.mjs' /tmp/daw-dom
-          grep -qF 'class="line add"' /tmp/daw-dom
-          google-chrome --headless --disable-gpu --virtual-time-budget=4500 --dump-dom https://jobdongsani.co.kr/lab > /tmp/daw-dom
-          grep -qF '출력 차이 검출' /tmp/daw-dom
-          grep -F '2.000 – 3.000' /tmp/daw-dom
+          for path in / /lab /review.html /index.html; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr$path)" = 303
+          done
+          for path in /source.json /review.mjs /worker.mjs /api/lab/runs /api/lab/agents /api/lab/deployments /api/sori/history /api/sori/version/1; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr$path)" = 401
+          done
+          google-chrome --headless --disable-gpu --virtual-time-budget=3500 --dump-dom https://jobdongsani.co.kr/ > /tmp/login
+          grep -qF '워크스페이스 로그인' /tmp/login
+          ! grep -qF 'id="tree"' /tmp/login
