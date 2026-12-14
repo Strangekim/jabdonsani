@@ -19,7 +19,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  audio:
+    name: Audio comparison on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node --test frontend/studio/test.mjs
+
   validate:
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lab_test
+          POSTGRES_PASSWORD: ephemeral_ci
+          POSTGRES_DB: signal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lab_test -d signal_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     name: Validate site and backend
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -39,6 +64,7 @@ jobs:
           npm ci --no-audit --no-fund
           npx tsc --noEmit
           node --check lab.cjs
+          LAB_TEST_URL=postgresql://lab_test:ephemeral_ci@127.0.0.1:5432/signal_test node --test lab.test.cjs
       - name: Verify DAW lab
         working-directory: frontend/studio
         run: |
@@ -50,7 +76,7 @@ jobs:
   deploy:
     name: 🚀 Deploy to Production
     runs-on: ubuntu-latest
-    needs: validate
+    needs: [validate, audio]
     timeout-minutes: 35
 
     steps:
@@ -95,3 +121,9 @@ jobs:
             curl -fsS https://jobdongsani.co.kr/audio.mjs | grep -q 'function analyze'
             test "$(curl -s -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr/api/lab/runs)" = 401
 
+
+      - name: Check production with headless Chrome
+        run: |
+          google-chrome --headless --disable-gpu --virtual-time-budget=4500 --dump-dom https://jobdongsani.co.kr/ > /tmp/daw-dom
+          grep -F '출력 차이 검출' /tmp/daw-dom
+          grep -F '2.000 – 3.000' /tmp/daw-dom

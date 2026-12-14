@@ -86,13 +86,18 @@ async function api(path,body){
  if(!res.ok)throw Error(res.status===401?'로그인이 필요합니다.':'요청 실패 · '+res.status)
  return res.json()
 }
-let admin=false
+let admin=false,historyRows=[]
 const time=t=>new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})
 const status={pending:'검토 대기',approved:'승인',rejected:'반려'}
 async function detail(id){
  const d=await api('lab/runs/'+id),p=d.payload,node=$('detail')
  node.hidden=false;node.replaceChildren(el('h2','#'+id+' · '+p.branch),el('pre',p.sha))
- for(let [k,v] of Object.entries(p.metrics||{}))row(node,k,v)
+ const prev=historyRows.find(x=>Number(x.id)<Number(id)&&x.payload.machine===p.machine&&x.payload.platform===p.platform&&x.verdict==='approved')
+ if(prev)node.append(el('p','동일 장비의 승인 기록 #'+prev.id+' 대비 변화 · 측정 조건이 같은지 확인하세요.'))
+ for(let [k,v] of Object.entries(p.metrics||{})){
+  const old=prev?.payload.metrics?.[k]
+  row(node,k,typeof old==='number'?old+' → '+v+' ('+(v-old>0?'+':'')+Number((v-old).toPrecision(5))+')':v)
+ }
  node.append(el('h3','변경 파일'),el('pre',p.diff),el('h3','테스트 로그'),el('pre',p.log))
  const field=el('textarea',d.note);field.placeholder='검토 의견';field.maxLength=1000;node.append(field)
  for(let [key,value] of Object.entries(status)){
@@ -102,7 +107,7 @@ async function detail(id){
 }
 async function route(){
  const page=['runs','workers','deploy','visual'].includes(location.hash.slice(1))?location.hash.slice(1):'audio'
- if(page!=='audio')stop()
+ if(page!=='audio')stop();$('key').textContent='';$('key').hidden=true
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==page)
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page))
  window.scrollTo(0,0)
@@ -117,7 +122,7 @@ async function route(){
  if(page!=='workers'&&page!=='runs')return
  const box=$(page==='workers'?'nodes':'history');box.textContent='조회 중…'
  try{
-  const {nodes,runs}=await api('lab/runs');box.replaceChildren()
+  const {nodes,runs}=await api('lab/runs');historyRows=runs;box.replaceChildren()
   $('setup').hidden=false;admin=true;$('auth').textContent='로그아웃'
   if(page==='workers'){for(const n of nodes)row(box,n.machine+' · '+n.platform,time(n.seen));if(!nodes.length)box.append(el('p','첫 보고를 기다리고 있습니다.'));return}
   if(!runs.length)box.append(el('article','등록된 빌드가 없습니다. 테스트 장비 탭에서 첫 보고를 연결하세요.'))
