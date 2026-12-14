@@ -123,12 +123,18 @@ jobs:
             curl -fsSL --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/ | grep -q 'Sori Lab · 로그인'
       - name: Verify anonymous access boundaries
         run: |
-          for path in / /lab /review.html /index.html; do
-            test "$(curl -sS -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr$path)" = 303
+          failed=0
+          for path in / /lab /review.html /index.html /source.json /review.mjs /worker.mjs /api/lab/runs /api/lab/agents /api/lab/deployments /api/sori/history /api/sori/version/1; do
+            code=$(curl --retry 3 --retry-all-errors -sS -o /dev/null -w '%{http_code}' "https://jobdongsani.co.kr$path")
+            echo "$path -> $code"
+            case "$path" in
+              /|/lab|/review.html|/index.html)
+                test "$code" = 303 || failed=1
+                ;;
+              *) test "$code" = 401 || failed=1 ;;
+            esac
           done
-          for path in /source.json /review.mjs /worker.mjs /api/lab/runs /api/lab/agents /api/lab/deployments /api/sori/history /api/sori/version/1; do
-            test "$(curl -sS -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr$path)" = 401
-          done
+          test "$failed" = 0
           google-chrome --headless --disable-gpu --virtual-time-budget=3500 --dump-dom https://jobdongsani.co.kr/ > /tmp/login
           grep -qF '워크스페이스 로그인' /tmp/login
           ! grep -qF 'id="tree"' /tmp/login
