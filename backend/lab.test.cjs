@@ -13,6 +13,7 @@ test('isolated lab database: guest, worker and review permissions',{skip:!proces
  t.after(async()=>{server.close();await db.end()})
  const request=(path,body,admin=false,token='')=>fetch('http://127.0.0.1:'+server.address().port+path,{headers:{'Content-Type':'application/json','test-admin':admin?'yes':'no',authorization:'Bearer '+token},method:body?'POST':'GET',body:body?JSON.stringify(body):undefined})
  assert.equal((await request('/runs')).status,401)
+ assert.equal((await request('/deployments')).status,401)
  assert.equal((await request('/key',{})).status,401)
  const {token}=await (await request('/key',{},true)).json()
  const body={machine:'ci',platform:'darwin',sha:'a'.repeat(40),branch:'demo',elapsed:1,ok:true,diff:'summary',log:'private',metrics:{cpu:1}}

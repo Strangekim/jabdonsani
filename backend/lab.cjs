@@ -11,7 +11,7 @@ const report=z.object({
 module.exports=query=>{
  const router=express.Router()
  let init,cache
- router.get('/deployments',async(_,res)=>{
+ router.get('/deployments',async(req,res)=>{
   if(!req.session.userId)return res.sendStatus(401)
   if(!cache||cache.until<Date.now()){
    try{
