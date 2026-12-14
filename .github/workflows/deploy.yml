@@ -33,19 +33,19 @@ jobs:
           cache: npm
           cache-dependency-path: |
             backend/package-lock.json
-            frontend/package-lock.json
       - name: Validate backend
         working-directory: backend
         run: |
           npm ci --no-audit --no-fund
           npx tsc --noEmit
-      - name: Validate website
-        working-directory: frontend
+          node --check lab.cjs
+      - name: Verify DAW lab
+        working-directory: frontend/studio
         run: |
-          npm ci --no-audit --no-fund
-          npm run typecheck
-          node --test tests/ink/*.test.mjs
-          npm run build
+          node --check app.mjs
+          node --check worker.mjs
+          node --check server.mjs
+          node --test test.mjs
 
   deploy:
     name: 🚀 Deploy to Production
@@ -90,22 +90,8 @@ jobs:
             echo "🐳 Rebuilding and restarting containers..."
             sudo docker-compose up -d --build
 
-            # API가 새 컨테이너에서 정상 응답하는지 검증한다.
-            echo "🔎 Checking backend health and INK page..."
-            curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 5 \
-              https://jobdongsani.co.kr/health
-            curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 5 \
-              https://jobdongsani.co.kr/ink > /dev/null
+            curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/health | grep -q daw-lab
+            curl -fsS --retry 12 --retry-all-errors --retry-delay 5 https://jobdongsani.co.kr/ | grep -q 'Signal · DAW Lab'
+            curl -fsS https://jobdongsani.co.kr/audio.mjs | grep -q 'function analyze'
+            test "$(curl -s -o /dev/null -w '%{http_code}' https://jobdongsani.co.kr/api/lab/runs)" = 401
 
-            # DB 마이그레이션 실행 (컨테이너 기동 대기 후)
-            echo "📦 Running migrations..."
-            sleep 5
-            for f in migrations/*.sql; do
-              [ -f "$f" ] && sudo docker-compose exec -T db psql -U "$(grep DB_USER .env | cut -d= -f2)" -d "$(grep DB_NAME .env | cut -d= -f2)" -f /dev/stdin < "$f" 2>/dev/null || true
-            done
-
-            # 사용하지 않는 이미지 정리
-            echo "🧹 Cleaning up unused images..."
-            sudo docker image prune -f
-
-            echo "========== 배포 완료 =========="

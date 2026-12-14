@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signal · DAW Lab</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.mjs"></script></head>
+<body>
+<header><div class="wrap flex"><div class="brand"><i></i>Signal <span>DAW LAB</span></div><button id="auth">관리자 로그인 ↗</button></div></header>
+<main class="wrap">
+<nav><a href="#audio">오디오 비교</a><a href="#visual">화면 비교</a><a href="#runs">빌드 검토</a><a href="#workers">테스트 장비</a><a href="#deploy">배포 기록</a></nav>
+<section id="audio">
+<div class="flex"><div><small>01　/　AUDIO LAB</small><h1>오디오 비교</h1></div><button id="reset">예제 불러오기</button></div>
+<p>같은 위치에서 A와 B를 전환하거나, 두 신호의 차이만 들어보세요. 선택한 파일은 브라우저에서만 처리합니다.</p>
+<div class="layout">
+<article><div class="flex"><strong id="source">합성 예제</strong><small id="format"></small></div>
+<div class="files"><label>A <span id="aName">기준 음원</span><input type="file" accept=".wav" id="fileA"></label><label>B <span id="bName">변경 음원</span><input type="file" accept=".wav" id="fileB"></label></div>
+<div class="scope"><canvas id="signal" width="1600" height="420"></canvas><div id="cursor"></div><input id="seek" aria-label="재생 위치" type="range" value="0" min="0" max="10000"></div>
+<div class="flex mono"><span id="clock"></span><span id="duration"></span></div>
+<div class="transport"><button id="play" class="primary">▶ 재생</button><div id="modes"><button data-mode="0">A 기준</button><button data-mode="1">B 변경</button><button data-mode="2">Δ 차분</button></div><button id="loop">구간 반복</button></div>
+<div class="flex"><small id="hint"></small><a id="download">차분 WAV ↓</a></div></article>
+<article><small>NULL TEST</small><h2 id="result"></h2><p id="range"></p><div id="stats"></div><button id="export">분석 JSON ↓</button></article></div>
+<p>RIFF WAV · 모노 / 스테레오 · PCM 16/24/32, Float32 · 파일당 최대 600만 샘플. 자동 시간 정렬이나 레벨 보정 없이 비교합니다.</p>
+</section>
+<section id="visual" hidden><small>02　/　VISUAL LAB</small><h1>화면 비교</h1><p>같은 해상도의 이전·현재 스크린샷을 선택하고 경계선을 움직여 차이를 확인하세요. 이미지는 기기에만 남습니다.</p><article>
+<div class="files"><label>A <span id="imgNameA">이전 화면</span><input type="file" accept="image/png,image/jpeg" id="imgA"></label><label>B <span id="imgNameB">변경 화면</span><input type="file" accept="image/png,image/jpeg" id="imgB"></label></div>
+<div id="pictures" hidden><div class="imagebox"><img id="right" alt="변경 화면"><img id="left" alt="이전 화면"></div><input type="range" min="0" max="100" id="split" aria-label="화면 비교 경계"></div><p id="imageInfo">PNG 또는 JPEG 두 장을 선택하세요.</p></article></section>
+<section id="runs" hidden><small>03　/　BUILD REVIEW</small><h1>빌드 검토</h1><p>최근 50건의 커밋별 테스트 결과와 성능 수치를 확인합니다. 검토 상태는 GitHub 병합과 독립적입니다.</p><div id="history"></div><article id="detail" hidden></article></section>
+<section id="workers" hidden><small>04　/　TEST MACHINES</small><h1>테스트 장비</h1><p>장비별로 마지막 보고 시각을 보여줍니다. 상시 접속 여부는 수집하지 않습니다.</p><div id="nodes"></div>
+<article id="setup" hidden><h2>로컬 테스트 연결</h2><p>신뢰하는 Rust 저장소에서만 실행하세요. Node 22 이상, Git, Cargo와 커밋된 Cargo.lock이 필요합니다. 스크립트는 실행 파일을 별도 폴더에 저장한 뒤 저장소 루트에서 호출하세요.</p><a href="/worker.mjs" download>worker.mjs 다운로드 ↓</a>
+<p>DAW_MACHINE에는 장비 별칭, DAW_LAB_KEY에는 아래에서 발급한 전송 키를 환경 변수로 설정하세요. 새 키를 발급하면 모든 장비의 이전 키가 즉시 만료됩니다.</p>
+<button id="issue">전송 키 발급</button> <button id="revoke">키 폐기</button><pre id="key" hidden></pre>
+<pre>node /path/to/worker.mjs --preview
+node /path/to/worker.mjs</pre>
+<p>미리보기로 공개 범위를 확인하세요. 테스트 결과, 로그 끝 16,000자, 커밋 SHA와 변경 파일 통계, 장비 별칭이 서버에 저장됩니다. 원본 코드와 음원은 전송하지 않습니다.</p></article></section>
+<section id="deploy" hidden><small>05　/　DEPLOYMENTS</small><h1>배포 기록</h1><p>대시보드의 GitHub Actions 기록입니다. DAW 제품 빌드는 빌드 검토 탭에서 확인하세요.</p><article><div class="flex"><strong>jab​donsani / main</strong><a href="https://github.com/Strangekim/jabdonsani/actions">GitHub Actions ↗</a></div><div id="actions"></div></article></section>
+<footer>Signal　/　DAW Development Lab　 ·　 jobdongsani.co.kr</footer>
+</main>
+<dialog id="login"><form id="form"><div class="flex"><b>관리자 로그인</b><button type="button" id="close">닫기</button></div><p>기존 잡동사니 관리자 계정을 사용하세요.</p><input required name="id" placeholder="아이디" autocomplete="username"><input required name="password" type="password" placeholder="비밀번호" autocomplete="current-password"><button class="primary">로그인</button><p id="failure"></p></form></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>
